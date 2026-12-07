@@ -1,0 +1,3 @@
+571e494f79ca7995f8ae9e29bb84761574edbd3c9ca7536ad1a9de15eebc9178  libmachine.so
+
+# built on Linux with NDK r28c from engine revision dd8b15a05c584df1e527c291d3b3bb91a70b4324, wrapper revision afa99dbb8e60c0788121c8ea8f068274edf3bb7b, bridge commit ec3ad38
