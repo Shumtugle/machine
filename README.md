@@ -30,6 +30,18 @@ if (Machine.here()) {                                  // false on other process
 }
 ```
 
+A model whose two languages keep separate vocabularies (Chinese, Japanese,
+Korean into English, for instance) opens with both, the source's first:
+
+```java
+long m = Machine.openPair("zh", "en", model, sourceVocabulary, targetVocabulary, shortlist, 2);
+```
+
+`Machine.detect(text)` names the language a text is written in as a
+two-letter code: `"de"` when the detector is sure, `"de?"` when it only
+guesses, `""` when it cannot tell. A language with no model of its own into
+the target is turned twice, through English: two models, two calls.
+
 Every call blocks: keep it off the window's thread. `turn` takes a batch;
 a batch is faster than the same lines one by one. A line may be a whole
 paragraph: the library splits it into sentences itself.

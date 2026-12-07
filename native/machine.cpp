@@ -1,5 +1,6 @@
 // The bridge between the Machine class (io.github.shumtugle.machine) and the translation
-// engine: open a model, turn a batch of lines, close it, say what went wrong.
+// engine: open a model, turn a batch of lines, tell a text's language, close it, say
+// what went wrong.
 // Every call blocks; the application keeps them off its window's thread.
 
 #include <jni.h>
@@ -92,6 +93,59 @@ Java_io_github_shumtugle_machine_Machine_open(JNIEnv* env, jclass, jstring from,
         return 0;
     }
     return reinterpret_cast<jlong>(out);
+}
+
+// A model whose two languages keep separate vocabularies (scripts far apart, as Chinese and
+// English): the source's vocabulary first, the target's second.
+JNIEXPORT jlong JNICALL
+Java_io_github_shumtugle_machine_Machine_openPair(JNIEnv* env, jclass, jstring from, jstring into,
+                                                  jstring model, jstring sourceVocab, jstring targetVocab,
+                                                  jstring shortlist, jint workers) {
+    std::lock_guard<std::mutex> hold(lock);
+    if (context == nullptr && tk_init(&context) != TK_OK) {
+        fail("init");
+        context = nullptr;
+        return 0;
+    }
+    std::string f = text(env, from), t = text(env, into), m = text(env, model),
+                sv = text(env, sourceVocab), tv = text(env, targetVocab), s = text(env, shortlist);
+    const char* vocabs[] = {sv.c_str(), tv.c_str()};
+    tk_model_spec spec = {};
+    spec.source_lang = f.c_str();
+    spec.target_lang = t.c_str();
+    spec.model_path = m.c_str();
+    spec.vocab_paths = vocabs;
+    spec.vocab_count = tv.empty() ? 1 : 2;
+    spec.shortlist_path = s.empty() ? nullptr : s.c_str();
+    spec.config_path = nullptr;
+    spec.num_workers = workers < 1 ? 1 : workers;
+    tk_model* out = nullptr;
+    if (tk_load_model(context, &spec, &out) != TK_OK) {
+        fail("load");
+        return 0;
+    }
+    return reinterpret_cast<jlong>(out);
+}
+
+// The language a text is written in, as a two-letter code, with the detector's own certainty:
+// "de" when sure, "de?" when only guessing, "" when it cannot tell.
+JNIEXPORT jstring JNICALL
+Java_io_github_shumtugle_machine_Machine_detect(JNIEnv* env, jclass, jstring textIn) {
+    std::lock_guard<std::mutex> hold(lock);
+    if (context == nullptr && tk_init(&context) != TK_OK) {
+        fail("init");
+        context = nullptr;
+        return words(env, "");
+    }
+    std::string t = bytes(env, textIn);
+    tk_language_result r = {};
+    if (tk_detect_language(context, t.c_str(), &r) != TK_OK) {
+        fail("detect");
+        return words(env, "");
+    }
+    std::string code(r.language);
+    if (!code.empty() && !r.is_reliable) code += "?";
+    return words(env, code.c_str());
 }
 
 JNIEXPORT jobjectArray JNICALL
